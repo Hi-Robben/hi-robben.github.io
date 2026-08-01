@@ -1,0 +1,222 @@
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "hi-robben-daily-planner-v1";
+  var dateInput = document.getElementById("planDate");
+  var taskForm = document.getElementById("taskForm");
+  var scheduleForm = document.getElementById("scheduleForm");
+  var noteForm = document.getElementById("noteForm");
+  var taskList = document.getElementById("taskList");
+  var scheduleList = document.getElementById("scheduleList");
+  var noteList = document.getElementById("noteList");
+  var store = loadStore();
+
+  function localDate() {
+    var now = new Date();
+    var offset = now.getTimezoneOffset() * 60000;
+    return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function loadStore() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function saveStore() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  }
+
+  function currentPlan() {
+    var date = dateInput.value;
+    if (!store[date]) store[date] = { tasks: [], schedule: [], notes: [] };
+    return store[date];
+  }
+
+  function makeButton(label, className, action) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", action);
+    return button;
+  }
+
+  function removeItem(collection, id) {
+    var plan = currentPlan();
+    plan[collection] = plan[collection].filter(function (item) { return item.id !== id; });
+    saveStore();
+    render();
+  }
+
+  function renderTasks(plan) {
+    taskList.textContent = "";
+    plan.tasks.forEach(function (task) {
+      var item = document.createElement("li");
+      if (task.done) item.className = "is-done";
+
+      var label = document.createElement("label");
+      var checkbox = document.createElement("input");
+      var text = document.createElement("span");
+      checkbox.type = "checkbox";
+      checkbox.checked = task.done;
+      checkbox.addEventListener("change", function () {
+        task.done = checkbox.checked;
+        saveStore();
+        render();
+      });
+      text.textContent = task.text;
+      label.appendChild(checkbox);
+      label.appendChild(text);
+      item.appendChild(label);
+      item.appendChild(makeButton("删除任务", "icon-button", function () { removeItem("tasks", task.id); }));
+      taskList.appendChild(item);
+    });
+
+    document.getElementById("taskEmpty").hidden = plan.tasks.length > 0;
+    document.getElementById("taskCount").textContent = plan.tasks.filter(function (task) { return !task.done; }).length + " 项待完成";
+  }
+
+  function renderSchedule(plan) {
+    scheduleList.textContent = "";
+    plan.schedule.forEach(function (entry) {
+      var row = document.createElement("tr");
+      [entry.time, entry.text].forEach(function (value) {
+        var cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+
+      var statusCell = document.createElement("td");
+      var status = document.createElement("select");
+      ["待开始", "进行中", "已完成", "已取消"].forEach(function (value) {
+        var option = document.createElement("option");
+        option.textContent = value;
+        option.selected = value === entry.status;
+        status.appendChild(option);
+      });
+      status.setAttribute("aria-label", entry.text + "的状态");
+      status.addEventListener("change", function () {
+        entry.status = status.value;
+        saveStore();
+      });
+      statusCell.appendChild(status);
+      row.appendChild(statusCell);
+
+      var actionCell = document.createElement("td");
+      actionCell.appendChild(makeButton("删除安排", "icon-button", function () { removeItem("schedule", entry.id); }));
+      row.appendChild(actionCell);
+      scheduleList.appendChild(row);
+    });
+
+    document.getElementById("scheduleTableWrap").hidden = plan.schedule.length === 0;
+    document.getElementById("scheduleEmpty").hidden = plan.schedule.length > 0;
+  }
+
+  function renderNotes(plan) {
+    noteList.textContent = "";
+    plan.notes.forEach(function (note) {
+      var item = document.createElement("li");
+      var content = document.createElement("div");
+      var category = document.createElement("span");
+      var text = document.createElement("span");
+      category.className = "note-category";
+      category.textContent = note.category;
+      text.textContent = note.text;
+      content.appendChild(category);
+      content.appendChild(text);
+      item.appendChild(content);
+      item.appendChild(makeButton("删除记录", "icon-button", function () { removeItem("notes", note.id); }));
+      noteList.appendChild(item);
+    });
+
+    document.getElementById("noteEmpty").hidden = plan.notes.length > 0;
+  }
+
+  function render() {
+    var plan = currentPlan();
+    renderTasks(plan);
+    renderSchedule(plan);
+    renderNotes(plan);
+  }
+
+  taskForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var input = document.getElementById("taskInput");
+    currentPlan().tasks.push({ id: uid(), text: input.value.trim(), done: false });
+    input.value = "";
+    saveStore();
+    render();
+    input.focus();
+  });
+
+  scheduleForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var time = document.getElementById("scheduleTime");
+    var text = document.getElementById("scheduleText");
+    var status = document.getElementById("scheduleStatus");
+    currentPlan().schedule.push({ id: uid(), time: time.value.trim(), text: text.value.trim(), status: status.value });
+    time.value = "";
+    text.value = "";
+    status.value = "待开始";
+    saveStore();
+    render();
+    time.focus();
+  });
+
+  noteForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var category = document.getElementById("noteCategory");
+    var input = document.getElementById("noteInput");
+    currentPlan().notes.push({ id: uid(), category: category.value, text: input.value.trim() });
+    input.value = "";
+    saveStore();
+    render();
+    input.focus();
+  });
+
+  dateInput.addEventListener("change", render);
+
+  document.getElementById("clearPlan").addEventListener("click", function () {
+    if (!window.confirm("确定清空 " + dateInput.value + " 的全部规划吗？")) return;
+    delete store[dateInput.value];
+    saveStore();
+    render();
+  });
+
+  document.getElementById("exportPlan").addEventListener("click", function () {
+    var plan = currentPlan();
+    var lines = ["---", "title: " + dateInput.value + " 每日规划", "date: " + dateInput.value, "---", "", "# " + dateInput.value + " 每日规划", "", "## 今日重点", ""];
+    if (plan.tasks.length) {
+      plan.tasks.forEach(function (task) { lines.push("- [" + (task.done ? "x" : " ") + "] " + task.text); });
+    } else lines.push("- 暂无");
+    lines.push("", "## 时间安排", "", "| 时间 | 安排 | 状态 |", "| --- | --- | --- |");
+    if (plan.schedule.length) {
+      plan.schedule.forEach(function (entry) { lines.push("| " + entry.time + " | " + entry.text + " | " + entry.status + " |"); });
+    } else lines.push("| — | 暂无 | — |");
+    lines.push("", "## 随手记录", "");
+    if (plan.notes.length) {
+      plan.notes.forEach(function (note) { lines.push("- **" + note.category + "**：" + note.text); });
+    } else lines.push("- 暂无");
+
+    var blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = dateInput.value + "-daily-plan.md";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(link.href);
+  });
+
+  dateInput.value = localDate();
+  render();
+})();
+
