@@ -189,6 +189,28 @@ li + li { margin-top: 6px; }
 .planner-actions .button-secondary { border-color: var(--text); background: var(--text); }
 .planner-actions .button-danger { border-color: #a14f43; background: transparent; color: #a14f43; }
 .planner-actions p { flex-basis: 100%; margin: 4px 0 0; color: var(--muted); font-size: .88rem; }
+.file-button,
+.button-publish {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 17px;
+  border: 1px solid var(--text);
+  border-radius: 9px;
+  background: var(--text);
+  color: white;
+  font-weight: 700;
+  line-height: 1.5;
+  text-decoration: none;
+  cursor: pointer;
+}
+.file-button input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.button-publish { border-color: var(--accent); background: var(--accent); }
+.history-section { padding-top: 8px; border-top: 1px solid var(--line); }
+.history-list { margin: 0; padding: 0; list-style: none; }
+.history-list li { display: flex; justify-content: space-between; gap: 20px; padding: 13px 4px; border-bottom: 1px solid var(--line); }
+.history-list time { flex: 0 0 auto; color: var(--muted); font-size: .9rem; }
 
 .site-footer {
   display: flex;

@@ -96,12 +96,40 @@ permalink: /planning/
 
   <div class="planner-actions">
     <button class="button-secondary" id="exportPlan" type="button">导出 Markdown</button>
+    <label class="button-secondary file-button" for="importPlan">
+      导入 Markdown
+      <input id="importPlan" type="file" accept=".md,text/markdown,text/plain">
+    </label>
+    <a class="button-publish" href="https://github.com/Hi-Robben/hi-robben.github.io/upload/main/_posts" target="_blank" rel="noopener">发布到日志</a>
     <button class="button-danger" id="clearPlan" type="button">清空当天内容</button>
-    <p>数据仅保存在当前浏览器；导出文件可放入网站日志中长期保存。</p>
+    <p id="importStatus" aria-live="polite">草稿仅保存在当前浏览器。导出后点击“发布到日志”，将文件上传到 GitHub 即可永久保存。</p>
   </div>
+
+  <section class="planner-section history-section" aria-labelledby="historyTitle">
+    <div class="section-heading">
+      <div>
+        <p class="section-number">ARCHIVE</p>
+        <h2 id="historyTitle">历史规划</h2>
+      </div>
+      <a href="{{ '/daily/' | relative_url }}">查看全部日志</a>
+    </div>
+
+    {% assign plan_posts = site.posts | where: "type", "daily-plan" %}
+    {% if plan_posts.size > 0 %}
+    <ul class="history-list">
+      {% for post in plan_posts limit:10 %}
+      <li>
+        <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
+        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%Y-%m-%d" }}</time>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty-state">还没有发布的每日规划。导出并上传第一份 Markdown 后，它会显示在这里。</p>
+    {% endif %}
+  </section>
 
   <noscript>此页面需要启用 JavaScript 才能在线添加内容。</noscript>
 </div>
 
 <script src="{{ '/assets/js/planning.js' | relative_url }}" defer></script>
-

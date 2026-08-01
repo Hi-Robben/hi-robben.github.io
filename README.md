@@ -29,6 +29,15 @@ summary: 一句话摘要
 
 其余内容直接使用 Markdown 编写。
 
+## 发布每日规划
+
+1. 在网站的“每日规划”页面填写内容。
+2. 点击“导出 Markdown”，得到 `YYYY-MM-DD-daily-plan.md`。
+3. 点击页面上的“发布到日志”，把该文件上传到仓库的 `_posts` 目录并提交。
+4. GitHub Pages 构建完成后，该记录会出现在“历史规划”和“日志归档”中。
+
+网站也支持重新导入由规划页面导出的 Markdown，以便在浏览器中继续编辑。未上传的草稿只保存在当前浏览器。
+
 ## 发布到 GitHub Pages
 
 1. 在 GitHub 创建一个空仓库，不勾选自动创建 README。
@@ -42,4 +51,3 @@ summary: 一句话摘要
 ## 在网页端更新
 
 进入 GitHub 仓库后，可以点击文件右上角的铅笔编辑，也可以在目标目录选择 `Add file → Create new file`。提交后 GitHub Pages 会自动重新生成网站。
-

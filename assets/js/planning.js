@@ -193,7 +193,7 @@
 
   document.getElementById("exportPlan").addEventListener("click", function () {
     var plan = currentPlan();
-    var lines = ["---", "title: " + dateInput.value + " 每日规划", "date: " + dateInput.value, "---", "", "# " + dateInput.value + " 每日规划", "", "## 今日重点", ""];
+    var lines = ["---", "title: " + dateInput.value + " 每日规划", "date: " + dateInput.value, "type: daily-plan", "summary: 当日任务、时间安排与随手记录", "---", "", "# " + dateInput.value + " 每日规划", "", "## 今日重点", ""];
     if (plan.tasks.length) {
       plan.tasks.forEach(function (task) { lines.push("- [" + (task.done ? "x" : " ") + "] " + task.text); });
     } else lines.push("- 暂无");
@@ -216,7 +216,86 @@
     URL.revokeObjectURL(link.href);
   });
 
+  function parsePlanMarkdown(markdown) {
+    var plan = { tasks: [], schedule: [], notes: [] };
+    var dateMatch = markdown.match(/^date:\s*(\d{4}-\d{2}-\d{2})\s*$/m);
+    var section = "";
+
+    markdown.split(/\r?\n/).forEach(function (line) {
+      var heading = line.trim();
+      if (heading === "## 今日重点") { section = "tasks"; return; }
+      if (heading === "## 时间安排") { section = "schedule"; return; }
+      if (heading === "## 随手记录") { section = "notes"; return; }
+      if (/^##\s/.test(heading)) { section = ""; return; }
+
+      if (section === "tasks") {
+        var taskMatch = line.match(/^- \[([ xX])\]\s+(.+)$/);
+        if (taskMatch && taskMatch[2] !== "暂无") {
+          plan.tasks.push({ id: uid(), text: taskMatch[2].trim(), done: taskMatch[1].toLowerCase() === "x" });
+        }
+      }
+
+      if (section === "schedule") {
+        var cells = line.split("|").slice(1, -1).map(function (cell) { return cell.trim(); });
+        if (cells.length === 3 && cells[0] !== "时间" && !/^---+$/.test(cells[0]) && cells[1] !== "暂无") {
+          plan.schedule.push({ id: uid(), time: cells[0], text: cells[1], status: cells[2] });
+        }
+      }
+
+      if (section === "notes") {
+        var noteMatch = line.match(/^- \*\*(.+?)\*\*[：:]\s*(.+)$/);
+        if (noteMatch && noteMatch[2] !== "暂无") {
+          plan.notes.push({ id: uid(), category: noteMatch[1].trim(), text: noteMatch[2].trim() });
+        }
+      }
+    });
+
+    return { date: dateMatch ? dateMatch[1] : "", plan: plan };
+  }
+
+  document.getElementById("importPlan").addEventListener("change", function (event) {
+    var file = event.target.files[0];
+    var status = document.getElementById("importStatus");
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      status.textContent = "文件过大，请选择小于 2 MB 的 Markdown 文件。";
+      event.target.value = "";
+      return;
+    }
+
+    var reader = new FileReader();
+    reader.onload = function () {
+      var imported = parsePlanMarkdown(String(reader.result));
+      var total = imported.plan.tasks.length + imported.plan.schedule.length + imported.plan.notes.length;
+      if (!imported.date || total === 0) {
+        status.textContent = "未识别出规划内容，请选择由本页面导出的 Markdown 文件。";
+        event.target.value = "";
+        return;
+      }
+
+      if (store[imported.date]) {
+        var existing = store[imported.date];
+        var existingTotal = existing.tasks.length + existing.schedule.length + existing.notes.length;
+        if (existingTotal && !window.confirm(imported.date + " 已有内容，是否用导入文件覆盖？")) {
+          event.target.value = "";
+          return;
+        }
+      }
+
+      store[imported.date] = imported.plan;
+      dateInput.value = imported.date;
+      saveStore();
+      render();
+      status.textContent = "已导入 " + imported.date + " 的规划，共 " + total + " 条内容。";
+      event.target.value = "";
+    };
+    reader.onerror = function () {
+      status.textContent = "读取文件失败，请重新选择。";
+      event.target.value = "";
+    };
+    reader.readAsText(file, "UTF-8");
+  });
+
   dateInput.value = localDate();
   render();
 })();
-
