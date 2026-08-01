@@ -1,0 +1,9 @@
+- title: 首页
+  url: /
+- title: 项目
+  url: /projects/
+- title: 每日规划
+  url: /planning/
+- title: 日志归档
+  url: /daily/
+

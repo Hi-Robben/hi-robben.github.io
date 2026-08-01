@@ -1,0 +1,19 @@
+title: 我的工作台
+description: 项目记录、每日规划与阶段复盘
+lang: zh-CN
+timezone: Asia/Shanghai
+url: "https://hi-robben.github.io"
+baseurl: ""
+permalink: /daily/:year/:month/:day/:title/
+markdown: kramdown
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+exclude:
+  - README.md
+  - Gemfile
+  - Gemfile.lock
