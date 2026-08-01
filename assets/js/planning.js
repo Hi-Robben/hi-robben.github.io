@@ -17,6 +17,54 @@
     return new Date(now.getTime() - offset).toISOString().slice(0, 10);
   }
 
+  function parseDate(value) {
+    return new Date(value + "T12:00:00");
+  }
+
+  function formatDate(date) {
+    var offset = date.getTimezoneOffset() * 60000;
+    return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+  }
+
+  function weekInfo(value) {
+    var selected = parseDate(value);
+    var weekday = (selected.getDay() + 6) % 7;
+    var monday = new Date(selected);
+    monday.setDate(selected.getDate() - weekday);
+    var sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+
+    var thursday = new Date(monday);
+    thursday.setDate(monday.getDate() + 3);
+    var weekYear = thursday.getFullYear();
+    var januaryFourth = new Date(weekYear, 0, 4, 12);
+    var januaryWeekday = (januaryFourth.getDay() + 6) % 7;
+    var firstMonday = new Date(januaryFourth);
+    firstMonday.setDate(januaryFourth.getDate() - januaryWeekday);
+    var weekNumber = 1 + Math.round((monday.getTime() - firstMonday.getTime()) / 604800000);
+
+    return {
+      monday: monday,
+      sunday: sunday,
+      label: weekYear + "-W" + String(weekNumber).padStart(2, "0"),
+      title: weekYear + "年第" + weekNumber + "周工作日志"
+    };
+  }
+
+  function datesInWeek(value) {
+    var info = weekInfo(value);
+    return Array.from({ length: 7 }, function (_, index) {
+      var date = new Date(info.monday);
+      date.setDate(info.monday.getDate() + index);
+      return formatDate(date);
+    });
+  }
+
+  function updateWeekRange() {
+    var info = weekInfo(dateInput.value);
+    document.getElementById("weekRange").textContent = info.label + " · " + formatDate(info.monday) + " 至 " + formatDate(info.sunday);
+  }
+
   function uid() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
@@ -142,6 +190,7 @@
 
   function render() {
     var plan = currentPlan();
+    updateWeekRange();
     renderTasks(plan);
     renderSchedule(plan);
     renderNotes(plan);
@@ -192,24 +241,31 @@
   });
 
   document.getElementById("exportPlan").addEventListener("click", function () {
-    var plan = currentPlan();
-    var lines = ["---", "title: " + dateInput.value + " 每日规划", "date: " + dateInput.value, "type: daily-plan", "summary: 当日任务、时间安排与随手记录", "---", "", "# " + dateInput.value + " 每日规划", "", "## 今日重点", ""];
-    if (plan.tasks.length) {
-      plan.tasks.forEach(function (task) { lines.push("- [" + (task.done ? "x" : " ") + "] " + task.text); });
-    } else lines.push("- 暂无");
-    lines.push("", "## 时间安排", "", "| 时间 | 安排 | 状态 |", "| --- | --- | --- |");
-    if (plan.schedule.length) {
-      plan.schedule.forEach(function (entry) { lines.push("| " + entry.time + " | " + entry.text + " | " + entry.status + " |"); });
-    } else lines.push("| — | 暂无 | — |");
-    lines.push("", "## 随手记录", "");
-    if (plan.notes.length) {
-      plan.notes.forEach(function (note) { lines.push("- **" + note.category + "**：" + note.text); });
-    } else lines.push("- 暂无");
+    var info = weekInfo(dateInput.value);
+    var weekdays = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
+    var lines = ["---", "title: " + info.title, "date: " + formatDate(info.monday), "type: weekly-plan", "week: " + info.label, "summary: " + formatDate(info.monday) + " 至 " + formatDate(info.sunday) + " 的工作规划与复盘", "---", "", "# " + info.title, ""];
+
+    datesInWeek(dateInput.value).forEach(function (date, index) {
+      var plan = store[date] || { tasks: [], schedule: [], notes: [] };
+      lines.push("## " + date + " " + weekdays[index], "", "### 今日重点", "");
+      if (plan.tasks.length) {
+        plan.tasks.forEach(function (task) { lines.push("- [" + (task.done ? "x" : " ") + "] " + task.text); });
+      } else lines.push("- 暂无");
+      lines.push("", "### 时间安排", "", "| 时间 | 安排 | 状态 |", "| --- | --- | --- |");
+      if (plan.schedule.length) {
+        plan.schedule.forEach(function (entry) { lines.push("| " + entry.time + " | " + entry.text + " | " + entry.status + " |"); });
+      } else lines.push("| — | 暂无 | — |");
+      lines.push("", "### 随手记录", "");
+      if (plan.notes.length) {
+        plan.notes.forEach(function (note) { lines.push("- **" + note.category + "**：" + note.text); });
+      } else lines.push("- 暂无");
+      lines.push("");
+    });
 
     var blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
     var link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = dateInput.value + "-daily-plan.md";
+    link.download = formatDate(info.monday) + "-weekly-plan.md";
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -217,40 +273,50 @@
   });
 
   function parsePlanMarkdown(markdown) {
-    var plan = { tasks: [], schedule: [], notes: [] };
-    var dateMatch = markdown.match(/^date:\s*(\d{4}-\d{2}-\d{2})\s*$/m);
+    var plans = {};
+    var firstDate = "";
+    var currentDate = "";
     var section = "";
 
     markdown.split(/\r?\n/).forEach(function (line) {
       var heading = line.trim();
-      if (heading === "## 今日重点") { section = "tasks"; return; }
-      if (heading === "## 时间安排") { section = "schedule"; return; }
-      if (heading === "## 随手记录") { section = "notes"; return; }
-      if (/^##\s/.test(heading)) { section = ""; return; }
+      var dayMatch = heading.match(/^##\s+(\d{4}-\d{2}-\d{2})(?:\s+.*)?$/);
+      if (dayMatch) {
+        currentDate = dayMatch[1];
+        if (!firstDate) firstDate = currentDate;
+        plans[currentDate] = { tasks: [], schedule: [], notes: [] };
+        section = "";
+        return;
+      }
+      if (heading === "### 今日重点") { section = "tasks"; return; }
+      if (heading === "### 时间安排") { section = "schedule"; return; }
+      if (heading === "### 随手记录") { section = "notes"; return; }
+      if (/^#{2,3}\s/.test(heading)) { section = ""; return; }
+      if (!currentDate || !plans[currentDate]) return;
 
       if (section === "tasks") {
         var taskMatch = line.match(/^- \[([ xX])\]\s+(.+)$/);
         if (taskMatch && taskMatch[2] !== "暂无") {
-          plan.tasks.push({ id: uid(), text: taskMatch[2].trim(), done: taskMatch[1].toLowerCase() === "x" });
+          plans[currentDate].tasks.push({ id: uid(), text: taskMatch[2].trim(), done: taskMatch[1].toLowerCase() === "x" });
         }
       }
 
       if (section === "schedule") {
         var cells = line.split("|").slice(1, -1).map(function (cell) { return cell.trim(); });
         if (cells.length === 3 && cells[0] !== "时间" && !/^---+$/.test(cells[0]) && cells[1] !== "暂无") {
-          plan.schedule.push({ id: uid(), time: cells[0], text: cells[1], status: cells[2] });
+          plans[currentDate].schedule.push({ id: uid(), time: cells[0], text: cells[1], status: cells[2] });
         }
       }
 
       if (section === "notes") {
         var noteMatch = line.match(/^- \*\*(.+?)\*\*[：:]\s*(.+)$/);
         if (noteMatch && noteMatch[2] !== "暂无") {
-          plan.notes.push({ id: uid(), category: noteMatch[1].trim(), text: noteMatch[2].trim() });
+          plans[currentDate].notes.push({ id: uid(), category: noteMatch[1].trim(), text: noteMatch[2].trim() });
         }
       }
     });
 
-    return { date: dateMatch ? dateMatch[1] : "", plan: plan };
+    return { date: firstDate, plans: plans };
   }
 
   document.getElementById("importPlan").addEventListener("change", function (event) {
@@ -266,27 +332,31 @@
     var reader = new FileReader();
     reader.onload = function () {
       var imported = parsePlanMarkdown(String(reader.result));
-      var total = imported.plan.tasks.length + imported.plan.schedule.length + imported.plan.notes.length;
+      var importedDates = Object.keys(imported.plans);
+      var total = importedDates.reduce(function (sum, date) {
+        var plan = imported.plans[date];
+        return sum + plan.tasks.length + plan.schedule.length + plan.notes.length;
+      }, 0);
       if (!imported.date || total === 0) {
-        status.textContent = "未识别出规划内容，请选择由本页面导出的 Markdown 文件。";
+        status.textContent = "未识别出周规划内容，请选择由本页面导出的 Markdown 文件。";
         event.target.value = "";
         return;
       }
 
-      if (store[imported.date]) {
-        var existing = store[imported.date];
-        var existingTotal = existing.tasks.length + existing.schedule.length + existing.notes.length;
-        if (existingTotal && !window.confirm(imported.date + " 已有内容，是否用导入文件覆盖？")) {
-          event.target.value = "";
-          return;
-        }
+      var hasExisting = importedDates.some(function (date) {
+        var existing = store[date];
+        return existing && (existing.tasks.length + existing.schedule.length + existing.notes.length > 0);
+      });
+      if (hasExisting && !window.confirm("这一周已有本地内容，是否用导入的周报覆盖？")) {
+        event.target.value = "";
+        return;
       }
 
-      store[imported.date] = imported.plan;
+      importedDates.forEach(function (date) { store[date] = imported.plans[date]; });
       dateInput.value = imported.date;
       saveStore();
       render();
-      status.textContent = "已导入 " + imported.date + " 的规划，共 " + total + " 条内容。";
+      status.textContent = "已导入 " + weekInfo(imported.date).label + "，共 " + total + " 条内容。";
       event.target.value = "";
     };
     reader.onerror = function () {

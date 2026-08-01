@@ -12,12 +12,13 @@ permalink: /planning/
     <label class="date-picker">
       <span>规划日期</span>
       <input id="planDate" type="date">
+      <small id="weekRange"></small>
     </label>
   </div>
 
   <div class="planner-notice" role="note">
-    <strong>自动保存在当前浏览器</strong>
-    <span>新增或修改后立即保存。需要长期备份时，可在页面底部导出 Markdown。</span>
+    <strong>每天填写，每周归档</strong>
+    <span>新增或修改后立即保存。导出时会自动汇总所选日期所在周的全部内容。</span>
   </div>
 
   <section class="planner-section" aria-labelledby="taskTitle">
@@ -95,26 +96,26 @@ permalink: /planning/
   </section>
 
   <div class="planner-actions">
-    <button class="button-secondary" id="exportPlan" type="button">导出 Markdown</button>
+    <button class="button-secondary" id="exportPlan" type="button">导出本周 Markdown</button>
     <label class="button-secondary file-button" for="importPlan">
       导入 Markdown
       <input id="importPlan" type="file" accept=".md,text/markdown,text/plain">
     </label>
     <a class="button-publish" href="https://github.com/Hi-Robben/hi-robben.github.io/upload/main/_posts" target="_blank" rel="noopener">发布到日志</a>
     <button class="button-danger" id="clearPlan" type="button">清空当天内容</button>
-    <p id="importStatus" aria-live="polite">草稿仅保存在当前浏览器。导出后点击“发布到日志”，将文件上传到 GitHub 即可永久保存。</p>
+    <p id="importStatus" aria-live="polite">草稿仅保存在当前浏览器。每周导出一次，再点击“发布到日志”上传到 GitHub 即可永久保存。</p>
   </div>
 
   <section class="planner-section history-section" aria-labelledby="historyTitle">
     <div class="section-heading">
       <div>
         <p class="section-number">ARCHIVE</p>
-        <h2 id="historyTitle">历史规划</h2>
+        <h2 id="historyTitle">历史周报</h2>
       </div>
       <a href="{{ '/daily/' | relative_url }}">查看全部日志</a>
     </div>
 
-    {% assign plan_posts = site.posts | where: "type", "daily-plan" %}
+    {% assign plan_posts = site.posts | where: "type", "weekly-plan" %}
     {% if plan_posts.size > 0 %}
     <ul class="history-list">
       {% for post in plan_posts limit:10 %}
@@ -125,7 +126,7 @@ permalink: /planning/
       {% endfor %}
     </ul>
     {% else %}
-    <p class="empty-state">还没有发布的每日规划。导出并上传第一份 Markdown 后，它会显示在这里。</p>
+    <p class="empty-state">还没有发布的周报。导出并上传第一周的 Markdown 后，它会显示在这里。</p>
     {% endif %}
   </section>
 

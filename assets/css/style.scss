@@ -88,6 +88,7 @@ li + li { margin-top: 6px; }
 .planner-heading h1 { margin-bottom: 0; }
 .eyebrow, .section-number { margin: 0 0 6px; color: var(--accent); font-size: .76rem; font-weight: 800; letter-spacing: .12em; }
 .date-picker { display: grid; gap: 6px; color: var(--muted); font-size: .85rem; }
+.date-picker small { color: var(--accent); font-weight: 650; }
 
 .date-picker input,
 .add-form input,
